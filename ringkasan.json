@@ -1,0 +1,170 @@
+{
+  "name": "ringkasan",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [{ "mode": "=everyMinute" }]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1YhrXWIJkRUJ_fwfgjtD8fZ3UmAcWbXGU",
+          "mode": "list",
+          "cachedResultName": "n8ntest",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1YhrXWIJkRUJ_fwfgjtD8fZ3UmAcWbXGU"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [-180, 0],
+      "id": "e1b46119-5db5-4f91-bdd7-bf690310bb41",
+      "name": "Google Drive Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const files = items.map(item => item.json.name);\nconst jumlah = files.length;\nconst daftar = files.join(', ');\n\nreturn [{ json: { message: `📂 Ada ${jumlah} file baru di folder Drive!\\n\\nNama file: ${daftar}` } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 0],
+      "id": "42a605ca-51af-42e0-8021-60c1a512d8cc",
+      "name": "preparepesan"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.filter(item => item.json.name.endsWith('.txt'));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0],
+      "id": "4c7b34e5-518b-4ffe-b91e-3cc030d17b43",
+      "name": "filter pesan"
+    },
+    {
+      "parameters": {
+        "chatId": "5508594854",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [920, 0],
+      "id": "be0f227d-6adf-47f6-8029-29338d7eef61",
+      "name": "Telegram"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [140, 200],
+      "id": "69b3b622-8126-4562-9aa3-e3d339aae524",
+      "name": "Google Drive"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "db2d9a20-8730-493d-87c9-b6924568116c",
+              "leftValue": "={{ $json.mimeType }}",
+              "rightValue": "text/plain",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [-40, 200],
+      "id": "e9837a49-2e98-487c-9272-cbcc03090bee",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Ringkas isi file berikut dalam bahasa Indonesia yang singkat dan jelas dalam satu paragraf dan hilangkan simbol simbol:\n{{ $json.output }}\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [480, 200],
+      "id": "04122f9c-23e1-42aa-97f1-d7d93fd5e3f4",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [700, 500],
+      "id": "5b97c806-785b-47de-a76d-fb1f03534ed5",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Akses isi file binary dengan nama field sesuai input (misal: \"data\")\nconst binaryData = $input.item.binary.data;\nconst text = Buffer.from(binaryData.data, 'base64').toString('utf8');\nreturn { json: { output: text } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [300, 200],
+      "id": "975a5db2-c8b9-4ede-aa66-8e8313000e0c",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "chatId": "5508594854",
+        "text": "=ini adalah hasil ringkasan dari file terakhir anda upload silahkan dibaca\n{{ $json.text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [940, 200],
+      "id": "126c5ec6-186a-432e-82f7-fa909a0c0068",
+      "name": "Telegram1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [[{ "node": "filter pesan" }, { "node": "Filter" }]]
+    },
+    "filter pesan": { "main": [[{ "node": "preparepesan" }]] },
+    "preparepesan": { "main": [[{ "node": "Telegram" }]] },
+    "Google Drive": { "main": [[{ "node": "Code" }]] },
+    "Filter": { "main": [[{ "node": "Google Drive" }]] },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [[{ "node": "Basic LLM Chain" }]]
+    },
+    "Code": { "main": [[{ "node": "Basic LLM Chain" }]] },
+    "Basic LLM Chain": { "main": [[{ "node": "Telegram1" }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "64c425c0-27e6-40c2-a4cc-abbef2a2a1e3"
+}
